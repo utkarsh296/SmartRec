@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartRec v2 — AI Recommender</title>
+<link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;700;800;900&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#06060e;--s1:#0f0f1c;--s2:#161625;--s3:#1e1e30;
+  --bdr:#2a2a42;--bdr2:#3a3a55;
+  --a1:#6c63ff;--a2:#ff6584;--a3:#43e8d8;--a4:#ffd166;
+  --txt:#eeeeff;--muted:#7878a0;--success:#43e8a0;
+  --r:16px;--r2:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;overflow-x:hidden}
+
+/* ── NOISE OVERLAY ── */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0}
+
+/* ── NAV ── */
+nav{position:sticky;top:0;z-index:100;background:rgba(6,6,14,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--bdr);padding:0 48px;height:64px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-family:'Cabinet Grotesk',sans-serif;font-weight:900;font-size:1.6rem;letter-spacing:-1px;background:linear-gradient(135deg,var(--a1),var(--a3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.logo em{-webkit-text-fill-color:var(--a2);font-style:normal}
+.nav-right{display:flex;align-items:center;gap:12px}
+.pill{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;padding:5px 14px;border-radius:40px;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff}
+.nav-stats{display:flex;gap:16px}
+.ns{font-size:.8rem;color:var(--muted)}
+.ns strong{color:var(--txt);font-weight:600}
+
+/* ── HERO ── */
+.hero{position:relative;padding:80px 48px 56px;overflow:hidden;text-align:center}
+.hero-glow{position:absolute;top:-120px;left:50%;transform:translateX(-50%);width:700px;height:400px;background:radial-gradient(ellipse,rgba(108,99,255,.18) 0%,transparent 70%);pointer-events:none}
+.hero h1{font-family:'Cabinet Grotesk',sans-serif;font-weight:900;font-size:clamp(2.4rem,5vw,4rem);line-height:1.1;letter-spacing:-2px;margin-bottom:16px;position:relative}
+.hero h1 .g{background:linear-gradient(135deg,var(--a1) 0%,var(--a3) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero h1 .g2{background:linear-gradient(135deg,var(--a2),var(--a4));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{color:var(--muted);font-size:1.05rem;max-width:520px;margin:0 auto 48px;line-height:1.7;position:relative}
+
+/* ── SEARCH BOX ── */
+.search-box{position:relative;max-width:680px;margin:0 auto 20px}
+.search-box input{width:100%;background:var(--s2);border:1.5px solid var(--bdr);color:var(--txt);padding:18px 120px 18px 20px;border-radius:var(--r);font-size:1rem;font-family:'Outfit',sans-serif;outline:none;transition:all .25s}
+.search-box input:focus{border-color:var(--a1);box-shadow:0 0 0 4px rgba(108,99,255,.12)}
+.search-box input::placeholder{color:var(--muted)}
+/* .search-icon{position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:1.1rem;pointer-events:none} */
+.search-icon{display:none}
+.search-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:10px 22px;background:linear-gradient(135deg,var(--a1),var(--a2));border:none;border-radius:10px;color:#fff;font-weight:700;font-size:.9rem;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .2s}
+.search-btn:hover{transform:translateY(-50%) scale(1.04);box-shadow:0 6px 20px rgba(108,99,255,.4)}
+
+/* ── FILTERS ROW ── */
+.filters{display:flex;gap:10px;max-width:680px;margin:0 auto 24px;flex-wrap:wrap;justify-content:center}
+select,input[type=text]{background:var(--s2);border:1.5px solid var(--bdr);color:var(--txt);padding:11px 16px;border-radius:var(--r2);font-size:.88rem;font-family:'Outfit',sans-serif;cursor:pointer;outline:none;transition:border-color .2s}
+select:focus{border-color:var(--a1)}
+select option{background:var(--s2)}
+
+/* ── MOOD CARD ── */
+.mood-card{max-width:680px;margin:0 auto 32px;background:var(--s2);border:1.5px solid var(--bdr);border-radius:var(--r);padding:20px 24px;position:relative;overflow:hidden}
+.mood-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--a1),var(--a3),var(--a2))}
+.mood-label{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--a3);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.mood-input{width:100%;background:var(--s3);border:1.5px solid var(--bdr);color:var(--txt);padding:13px 16px;border-radius:var(--r2);font-family:'Outfit',sans-serif;font-size:.93rem;outline:none;transition:border-color .2s}
+.mood-input:focus{border-color:var(--a3)}
+.mood-input::placeholder{color:var(--muted)}
+
+/* ── MOOD BANNER ── */
+.mood-banner{max-width:680px;margin:0 auto 28px;padding:14px 20px;background:linear-gradient(135deg,rgba(108,99,255,.12),rgba(67,232,216,.08));border:1px solid rgba(108,99,255,.25);border-radius:var(--r2);font-size:.95rem;display:none;animation:fadeIn .4s ease}
+
+/* ── TABS ── */
+.tabs-wrap{max-width:680px;margin:0 auto 36px}
+.tabs{display:flex;background:var(--s2);border:1.5px solid var(--bdr);border-radius:var(--r);padding:5px;gap:5px}
+.tab{flex:1;padding:11px;border-radius:10px;border:none;background:none;color:var(--muted);font-weight:600;font-size:.88rem;cursor:pointer;font-family:'Outfit',sans-serif;transition:all .2s}
+.tab.active{background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;box-shadow:0 4px 14px rgba(108,99,255,.35)}
+
+/* ── SECTION HEADER ── */
+.sec-head{display:flex;align-items:center;justify-content:space-between;padding:0 48px;margin-bottom:24px}
+.sec-title{font-family:'Cabinet Grotesk',sans-serif;font-size:1.3rem;font-weight:800;letter-spacing:-.5px}
+.sec-title span{background:linear-gradient(135deg,var(--a1),var(--a3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sec-badge{font-size:.75rem;background:var(--s2);border:1px solid var(--bdr);padding:5px 12px;border-radius:20px;color:var(--muted)}
+
+/* ── GRID ── */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:20px;padding:0 48px 80px;max-width:1500px;margin:0 auto}
+
+/* ── CARD ── */
+.card{background:var(--s2);border:1.5px solid var(--bdr);border-radius:var(--r);overflow:hidden;cursor:pointer;transition:all .25s;position:relative;opacity:0;animation:slideUp .4s ease forwards}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.card:hover{border-color:var(--a1);transform:translateY(-5px);box-shadow:0 16px 48px rgba(108,99,255,.2)}
+.card:hover .card-img{transform:scale(1.04)}
+
+.img-wrap{overflow:hidden;height:210px;background:var(--s3);position:relative}
+.card-img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease;display:block}
+.card-img-ph{width:100%;height:210px;background:linear-gradient(135deg,var(--s3),var(--bdr));display:flex;align-items:center;justify-content:center;font-size:3.5rem}
+
+.src-badge{position:absolute;top:12px;right:12px;font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:4px 10px;border-radius:20px;backdrop-filter:blur(8px)}
+.src-popular{background:rgba(67,232,160,.2);color:var(--success);border:1px solid rgba(67,232,160,.3)}
+.src-collaborative{background:rgba(108,99,255,.25);color:var(--a1);border:1px solid rgba(108,99,255,.35)}
+.src-content{background:rgba(67,232,216,.2);color:var(--a3);border:1px solid rgba(67,232,216,.3)}
+.src-search{background:rgba(255,101,132,.2);color:var(--a2);border:1px solid rgba(255,101,132,.3)}
+
+.mood-dot{position:absolute;top:12px;left:12px;width:8px;height:8px;border-radius:50%;background:var(--a4);box-shadow:0 0 8px var(--a4)}
+
+.card-body{padding:18px}
+.card-cat{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--a3);margin-bottom:6px}
+.card-name{font-family:'Cabinet Grotesk',sans-serif;font-size:1.02rem;font-weight:800;line-height:1.3;margin-bottom:8px;letter-spacing:-.3px}
+.card-desc{font-size:.8rem;color:var(--muted);line-height:1.55;margin-bottom:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card-foot{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.price{font-family:'Cabinet Grotesk',sans-serif;font-size:1.2rem;font-weight:900;color:var(--a1)}
+.rating{font-size:.8rem;color:var(--a4);font-weight:600}
+.xai-chip{background:var(--s3);border:1px solid var(--bdr);padding:6px 10px;border-radius:8px;font-size:.7rem;color:var(--muted);line-height:1.4}
+
+/* ── STATES ── */
+.loading{text-align:center;padding:80px 20px;display:none}
+.spin{width:44px;height:44px;border:3px solid var(--bdr);border-top-color:var(--a1);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:80px 20px;display:none}
+.empty-ico{font-size:3rem;margin-bottom:12px}
+
+/* ── STATS ROW ── */
+.stats{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:0 auto 36px;max-width:680px}
+.stat{background:var(--s2);border:1px solid var(--bdr);border-radius:12px;padding:14px 22px;text-align:center;min-width:100px}
+.stat-val{font-family:'Cabinet Grotesk',sans-serif;font-size:1.6rem;font-weight:900;background:linear-gradient(135deg,var(--a1),var(--a3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.stat-lbl{font-size:.72rem;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.8px}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--s2);border:1.5px solid var(--bdr2);border-radius:20px;max-width:480px;width:100%;overflow:hidden}
+.modal-img{width:100%;height:240px;object-fit:cover;background:var(--s3)}
+.modal-body{padding:24px}
+.modal-cat{font-size:.72rem;color:var(--a3);font-weight:700;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:8px}
+.modal-name{font-family:'Cabinet Grotesk',sans-serif;font-size:1.4rem;font-weight:900;letter-spacing:-.5px;margin-bottom:8px}
+.modal-desc{color:var(--muted);font-size:.88rem;line-height:1.6;margin-bottom:18px}
+.modal-foot{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.modal-price{font-family:'Cabinet Grotesk',sans-serif;font-size:1.7rem;font-weight:900;color:var(--a1)}
+.modal-rating{color:var(--a4);font-weight:600}
+.modal-xai{background:var(--s3);border:1px solid var(--bdr);padding:10px 14px;border-radius:10px;font-size:.78rem;color:var(--muted);margin-bottom:16px;line-height:1.5}
+.modal-btns{display:flex;gap:10px}
+.btn-buy{flex:1;padding:13px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;font-weight:700;cursor:pointer;font-size:.95rem;font-family:'Outfit',sans-serif;transition:all .2s}
+.btn-buy:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(108,99,255,.4)}
+.btn-close{padding:13px 18px;border-radius:12px;border:1.5px solid var(--bdr);background:none;color:var(--muted);cursor:pointer;font-size:.9rem;font-family:'Outfit',sans-serif}
+
+@media(max-width:640px){nav,sec-head,grid{padding-left:16px;padding-right:16px}.hero{padding:48px 16px 36px}.grid{padding:0 16px 60px}.sec-head{padding:0 16px}.nav-stats{display:none}}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">Smart<em>Rec</em></div>
+  <div class="nav-right">
+    <div class="nav-stats" id="navStats"></div>
+    <div class="pill">🤖 AI Powered</div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-glow"></div>
+  <h1>Shop Smarter with <span class="g">Hybrid AI</span><br>That Knows <span class="g2">You</span></h1>
+  <p>Collaborative Filtering · NLP Search · Emotion-Aware · Explainable AI · Budget-Sensitive</p>
+
+  <!-- Search -->
+  <div class="search-box">
+    <span class="search-icon">🔍</span>
+    <input id="qInput" type="text" placeholder="e.g. Search products e.g. headphones, yoga mat, books..." />
+    <button class="search-btn" onclick="doSearch()">Search</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters">
+    <select id="selUser"><option value="">👤 Any User</option></select>
+    <select id="selBudget">
+      <option value="">💰 Any Budget</option>
+      <option value="low">💵 Under ₹1,000</option>
+      <option value="medium">💳 ₹1,000 – ₹5,000</option>
+      <option value="high">💎 Premium ₹5,000+</option>
+    </select>
+    <select id="selCat"><option value="All">📦 All Categories</option></select>
+  </div>
+
+  <!-- Mood -->
+  <div class="mood-card">
+    <div class="mood-label">🧠 Emotion-Aware Mode (XAI Feature)</div>
+    <input id="moodInput" class="mood-input" type="text"
+      placeholder="How are you feeling? e.g. 'I'm stressed and need to relax' · 'want to get fit' · 'looking for a gift'">
+  </div>
+
+  <!-- Stats -->
+  <div class="stats" id="statsRow">
+    <div class="stat"><div class="stat-val" id="sProducts">—</div><div class="stat-lbl">Products</div></div>
+    <div class="stat"><div class="stat-val" id="sUsers">—</div><div class="stat-lbl">Users</div></div>
+    <div class="stat"><div class="stat-val">4</div><div class="stat-lbl">AI Models</div></div>
+    <div class="stat"><div class="stat-val">6</div><div class="stat-lbl">Categories</div></div>
+    <div class="stat"><div class="stat-val">XAI</div><div class="stat-lbl">Explainable</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs-wrap">
+    <div class="tabs">
+      <button class="tab active" id="tabRec" onclick="setTab('rec',this)">🤖 For You</button>
+      <button class="tab" id="tabBrowse" onclick="setTab('browse',this)">🛍️ Browse All</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mood Banner -->
+<div class="mood-banner" id="moodBanner"></div>
+
+<!-- Section heading -->
+<div class="sec-head">
+  <div class="sec-title" id="secTitle">🤖 <span>AI Recommendations</span></div>
+  <div class="sec-badge" id="secBadge">Loading…</div>
+</div>
+
+<!-- Loading -->
+<div class="loading" id="loading"><div class="spin"></div><p style="color:var(--muted)">AI is thinking…</p></div>
+
+<!-- Empty -->
+<div class="empty" id="empty"><div class="empty-ico">🔍</div><p style="color:var(--muted)">No results. Try different filters.</p></div>
+
+<!-- Grid -->
+<div class="grid" id="grid"></div>
+
+<script>
+const ICONS = {Electronics:"💻",Fashion:"👗",Books:"📚","Home & Kitchen":"🏠",Sports:"🏋️",Beauty:"✨"};
+const SRC_LABELS = {popular:"TRENDING",collaborative:"CF MODEL",content:"SIMILAR",search:"NLP SEARCH"};
+let curTab = 'rec', allProducts = [];
+
+async function init(){
+  // Load categories
+  const cats = await fetch('/api/categories').then(r=>r.json());
+  const cSel = document.getElementById('selCat');
+  cats.categories.forEach(c=>{
+    if(c!=='All'){const o=document.createElement('option');o.value=c;o.textContent=ICONS[c]||'📦'+' '+c;cSel.appendChild(o);}
+  });
+
+  // Load users
+  const uData = await fetch('/api/users').then(r=>r.json());
+  const uSel = document.getElementById('selUser');
+  uData.users.forEach(u=>{
+    const o=document.createElement('option');o.value=u.id;
+    o.textContent=`${u.name} • ${u.budget} budget`;
+    uSel.appendChild(o);
+  });
+  document.getElementById('sUsers').textContent = uData.users.length;
+
+  // Load products count
+  const pData = await fetch('/api/products').then(r=>r.json());
+  allProducts = pData.products;
+  document.getElementById('sProducts').textContent = allProducts.length;
+  document.getElementById('navStats').innerHTML =
+    `<span class="ns"><strong>${allProducts.length}</strong> products</span>`;
+
+  getRecommendations();
+}
+
+async function getRecommendations(){
+  showLoading();
+  const payload = {top_n:9};
+  const q = document.getElementById('qInput').value.trim();
+  const mood = document.getElementById('moodInput').value.trim();
+  const budget = document.getElementById('selBudget').value;
+  const cat = document.getElementById('selCat').value;
+  const uid = document.getElementById('selUser').value;
+  if(q) payload.query=q;
+  if(mood) payload.mood_text=mood;
+  if(budget) payload.budget=budget;
+  if(cat&&cat!=='All') payload.category=cat;
+  if(uid) payload.user_id=parseInt(uid);
+
+  try{
+    const data = await fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(r=>r.json());
+    const banner=document.getElementById('moodBanner');
+    if(data.mood_message&&data.mood!=='neutral'){banner.textContent=data.mood_message;banner.style.display='block';}
+    else{banner.style.display='none';}
+    document.getElementById('secTitle').innerHTML=`🤖 <span>AI Recommendations</span>`;
+    document.getElementById('secBadge').textContent=`${data.total} results`;
+    render(data.recommendations);
+  }catch(e){hideLoading();}
+}
+
+function browseAll(){
+  const cat=document.getElementById('selCat').value;
+  let prods=[...allProducts];
+  if(cat&&cat!=='All') prods=prods.filter(p=>p.category===cat);
+  document.getElementById('moodBanner').style.display='none';
+  document.getElementById('secTitle').innerHTML=`🛍️ <span>All Products</span>`;
+  document.getElementById('secBadge').textContent=`${prods.length} products`;
+  render(prods);
+}
+
+function setTab(tab,el){
+  curTab=tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  tab==='rec'?getRecommendations():browseAll();
+}
+
+function doSearch(){
+  curTab='rec';
+  document.getElementById('tabRec').classList.add('active');
+  document.getElementById('tabBrowse').classList.remove('active');
+  getRecommendations();
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+document.getElementById('selCat').addEventListener('change',()=>curTab==='rec'?getRecommendations():browseAll());
+document.getElementById('selBudget').addEventListener('change',getRecommendations);
+document.getElementById('selUser').addEventListener('change',getRecommendations);
+
+function render(items){
+  hideLoading();
+  const grid=document.getElementById('grid');
+  grid.innerHTML='';
+  if(!items||!items.length){document.getElementById('empty').style.display='block';return;}
+  document.getElementById('empty').style.display='none';
+  items.forEach((p,i)=>grid.appendChild(buildCard(p,i)));
+}
+
+function buildCard(p,i){
+  const card=document.createElement('div');
+  card.className='card';
+  card.style.animationDelay=`${i*.07}s`;
+  const icon=ICONS[p.category]||'📦';
+  const srcClass=`src-${p.source||'popular'}`;
+  const srcLbl=SRC_LABELS[p.source||'popular']||'AI';
+  const stars='★'.repeat(Math.round(p.rating||0))+'☆'.repeat(5-Math.round(p.rating||0));
+  const moodDot=p.mood_match?'<div class="mood-dot"></div>':'';
+
+  card.innerHTML=`
+    <div class="img-wrap">
+      ${p.image_url?`<img class="card-img" src="${p.image_url}" alt="${p.name}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\\'card-img-ph\\'>${icon}</div>'">`:`<div class="card-img-ph">${icon}</div>`}
+      <div class="src-badge ${srcClass}">${srcLbl}</div>
+      ${moodDot}
+    </div>
+    <div class="card-body">
+      <div class="card-cat">${icon} ${p.category} · ${p.brand||''}</div>
+      <div class="card-name">${p.name}</div>
+      <div class="card-desc">${p.description||''}</div>
+      <div class="card-foot">
+        <div class="price">₹${Number(p.price).toLocaleString('en-IN')}</div>
+        <div class="rating">${stars} ${p.rating}</div>
+      </div>
+      <div class="xai-chip">🤖 ${p.xai||p.explanation||'Recommended for you'}</div>
+    </div>`;
+  card.onclick=()=>openModal(p);
+  return card;
+}
+
+function openModal(p){
+  const icon=ICONS[p.category]||'📦';
+  const stars='★'.repeat(Math.round(p.rating||0))+'☆'.repeat(5-Math.round(p.rating||0));
+  const ov=document.createElement('div');
+  ov.className='overlay';
+  ov.innerHTML=`
+    <div class="modal">
+      ${p.image_url?`<img class="modal-img" src="${p.image_url}" onerror="this.style.display='none'">`:`<div style="height:160px;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:4rem">${icon}</div>`}
+      <div class="modal-body">
+        <div class="modal-cat">${icon} ${p.category} · ${p.brand||''}</div>
+        <div class="modal-name">${p.name}</div>
+        <div class="modal-desc">${p.description||''}</div>
+        <div class="modal-foot">
+          <div class="modal-price">₹${Number(p.price).toLocaleString('en-IN')}</div>
+          <div class="modal-rating">${stars} ${p.rating}/5</div>
+        </div>
+        <div class="modal-xai">🤖 Why recommended: ${p.xai||p.explanation||'Recommended for you'}</div>
+        <div class="modal-btns">
+          <button class="btn-buy" id="buyBtn">🛒 Add to Cart</button>
+          <button class="btn-close" onclick="this.closest('.overlay').remove()">✕ Close</button>
+        </div>
+      </div>
+    </div>`;
+  ov.querySelector('#buyBtn').onclick=function(){this.textContent='✓ Added!';this.style.background='var(--success)';this.style.color='#000';};
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+  document.body.appendChild(ov);
+}
+
+function showLoading(){document.getElementById('loading').style.display='block';document.getElementById('grid').innerHTML='';document.getElementById('empty').style.display='none';}
+function hideLoading(){document.getElementById('loading').style.display='none';}
+
+window.onload=init;
+</script>
+</body>
+</html>
