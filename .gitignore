@@ -2,7 +2,7 @@ venv/
 __pycache__/
 *.pyc
 *.pyo
-.env
 data/raw/
 *.zip
 .DS_Store
+*.log
